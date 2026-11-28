@@ -21,3 +21,34 @@ Don't test the app with the Python command line, in Windows or in WSL: no `pytho
 
 - Never commit to `main` directly. Do each change on a feature branch off `main`, named `feature/<feature>` for new behaviour or `bugfix/<feature>` for fixes, in kebab case (for example `feature/background-mode`).
 - Push the branch and open a pull request into `main`.
+
+## Releasing
+
+Releases are GitHub releases tagged `vX.Y.Z`, with the release build of the exe and its checksum attached. Bump the minor version for new features and the patch version for bug fixes.
+
+1. On a feature branch, set the new version in `pyproject.toml` and `src/e7shop/__init__.py`. Open a PR into `main` and merge it.
+2. Switch to `main`, pull, and check that the working tree is clean: the build copies the working tree, untracked files included.
+3. Make a release build. It must pass its self-test:
+
+   ```bash
+   scripts/build-from-wsl.sh --release
+   ```
+
+4. Next to the exe, write the checksum file. It holds `<sha256>  E7SecretShop.exe`, the format `sha256sum` writes:
+
+   ```bash
+   cd "$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")/e7shop-build/dist" && sha256sum E7SecretShop.exe > E7SecretShop.exe.sha256
+   ```
+
+5. Publish the release on `main`, with both files attached:
+
+   ```bash
+   gh release create vX.Y.Z --target main --title vX.Y.Z --notes-file notes.md E7SecretShop.exe E7SecretShop.exe.sha256
+   ```
+
+The release notes follow the earlier releases:
+- what changed since the last release;
+- **Running it**: how to start the exe, and what's new to try;
+- **Notes**: it's a release build, so it writes no `debug` folder unless `save_debug` is `true`, plus any known limitations;
+- **Checksum**: the exe's SHA-256, also in `E7SecretShop.exe.sha256`;
+- the Tesseract line: "Bundles Tesseract OCR 5.4.0 (UB Mannheim build, Apache-2.0); some of its DLLs have their own licences, including LGPL (libiconv) and GPL (libjbig)."

@@ -130,7 +130,7 @@ The run stops at whichever comes first:
 | A wanted item is found but `ledger.gold_remaining < item.price` | before each purchase | normal end — out of gold |
 | Buy dialog doesn't open after 3 clicks on a wanted item's buy button (see recovery below) | after each click | **error stop** |
 | Refresh dialog doesn't open after 3 clicks on Refresh | after each click | **error stop** |
-| Game window loses focus | before every click | **error stop** |
+| Game window loses focus (in front) / is closed or minimized (in the background, §3.9) | before every click | **error stop** |
 | User presses the abort hotkey or Stop | anytime | user stop |
 
 **Why the pre-purchase check is still needed:** the threshold check guarantees ≥ 280,000 gold at the start of a round, but several purchases in the same round can drop gold below a later item's price. For example: 300,000 → buy Covenant Bookmarks (184,000) → 116,000 left → Mystic Medals found. This check stops the run there instead of trying a purchase that would fail.
@@ -149,10 +149,19 @@ Every stop shows its reason in the GUI next to the run summary, and records it i
 
 ### 3.8 Safety
 - Global abort hotkey, checked between every step and during mouse movement.
-- Before every click, check that the game is still the foreground window. Abort if it isn't.
+- Before every click, check that the game is still the foreground window. Abort if it isn't. In the background (§3.9), check that it's still open and not minimized instead.
 - **Dry-run mode:** runs every OCR check and cursor movement without clicking or scrolling. It records what it *would* buy in a ledger marked `dry_run`.
 - A log file with every step and OCR result. The ledger file records spends separately.
 - A run summary built from the ledger: refreshes done, items bought by type, skystones and gold spent and remaining, and why the run stopped.
+
+### 3.9 Running in the background
+The original way needs the game in front: `mss` reads screen pixels and `SendInput` moves the real cursor. That takes over the computer for the whole run. **Run in the background** (a main-window checkbox, ticked by default and remembered in `QSettings`; `--background` on the command line, where it's off by default) drives the game through its window instead. The original way stays, for a game that doesn't accept this.
+
+- **Input:** `win_input.PostMessageBackend` posts `WM_MOUSEMOVE`, `WM_LBUTTONDOWN`/`UP` and `WM_MOUSEWHEEL` to the game window with client coordinates. It tracks a virtual cursor (starting in the middle of the window), so `Mouse` still draws its arcs as a stream of moves. Each message goes to the innermost visible child window under the point, in case the game draws into a child. The button is held 40–90 ms, so a game that looks at the button once per frame doesn't miss the click. The wheel message carries screen coordinates, as Windows' own does.
+- **Capture:** `capture.WindowCapture` uses `PrintWindow(PW_CLIENTONLY | PW_RENDERFULLCONTENT)` on the whole client area and crops it. That works while other windows cover the game, not while it's minimized. A frame that's entirely black means the game can't be captured this way: the run stops and says to untick the box.
+- **Focus:** `WindowsGame.focus()` only restores a minimized window, with `SW_SHOWNOACTIVATE`, so it doesn't come to the front. The GUI doesn't bring itself back after a background read either.
+- **Not tested against the game yet.** Games may read the mouse through Raw Input or `GetCursorPos` and ignore posted messages, or pause drawing in the background. A dry run scrolls, so it shows whether input lands. If it doesn't, the next things to try are a `WM_ACTIVATE`/`WM_SETFOCUS` before the input (so the game thinks it's active) and Windows Graphics Capture instead of `PrintWindow`.
+- Setup still works the original way.
 
 ## 4. Config File (v1 draft)
 

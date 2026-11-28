@@ -100,6 +100,7 @@ class MainWindow(QMainWindow):
 
         self._build_ui()
         self.count_spin.setValue(int(self._settings.value("refresh_count", 10)))
+        self.background_check.setChecked(self._settings.value("background", True, type=bool))
         self.config_edit.setText(str(config_path or self._settings.value("config_path", str(default_config_path()))))
         self.load_config(interactive=False)
 
@@ -163,11 +164,21 @@ class MainWindow(QMainWindow):
         self.start_button = QPushButton("Start")
         self.start_button.clicked.connect(lambda: self.start_run(dry_run=False))
         self.dry_run_button = QPushButton("Dry run")
-        self.dry_run_button.setToolTip("Read the shop and move the mouse without clicking. Stops at the first refresh.")
+        self.dry_run_button.setToolTip(
+            "Read the shop and move the mouse without clicking (it still scrolls). Stops at the first refresh."
+        )
         self.dry_run_button.clicked.connect(lambda: self.start_run(dry_run=True))
         self.stop_button = QPushButton("Stop")
         self.stop_button.clicked.connect(self.stop)
         self.hotkey_label = QLabel()
+        self.background_check = QCheckBox("Run in the background")
+        self.background_check.setToolTip(
+            "Read and click the game through its window, without moving your mouse or bringing the game "
+            "to the front, so you can keep using the computer. The game can be behind other windows, but "
+            "not minimized.\nUntick it if the game doesn't react: the run then needs the game in front "
+            "and moves the real mouse."
+        )
+        self.background_check.toggled.connect(self._on_background_toggled)
         count_row = QHBoxLayout()
         count_row.addWidget(self.count_radio)
         count_row.addWidget(self.count_spin)
@@ -182,6 +193,7 @@ class MainWindow(QMainWindow):
         run_layout = QVBoxLayout(run_box)
         run_layout.addLayout(count_row)
         run_layout.addWidget(self.until_radio)
+        run_layout.addWidget(self.background_check)
         run_layout.addLayout(buttons_row)
 
         # Progress
@@ -338,17 +350,23 @@ class MainWindow(QMainWindow):
         if not self._config or self._thread:
             return
         self._abort.reset()
-        worker = BalancesWorker(self._config, self._abort, self._factory)
-        # Reading focuses the game; come back to the front for the values (or the error) first.
+        background = self.background_check.isChecked()
+        worker = BalancesWorker(self._config, self._abort, self._factory, background=background)
+        # Reading in front focuses the game; come back to the front for the values (or the error) first.
+        # A background read leaves focus alone, so there's nothing to come back from.
         # Slots run in the order they're connected, so this runs before the handlers below.
         # Every slot here is a method of this window, never a lambda: PySide runs a lambda on the
         # worker's thread, and touching widgets from there froze the app.
-        for signal in (worker.succeeded, worker.failed, worker.size_mismatch):
-            signal.connect(self._refocus)
+        if not background:
+            for signal in (worker.succeeded, worker.failed, worker.size_mismatch):
+                signal.connect(self._refocus)
         worker.succeeded.connect(self._on_balances)
         worker.failed.connect(self._on_balances_failed)
         worker.size_mismatch.connect(self._offer_setup_for_size)
         self._start_worker(worker, "Reading balances…")
+
+    def _on_background_toggled(self, checked: bool) -> None:
+        self._settings.setValue("background", checked)
 
     def _refocus(self, *_args: object) -> None:
         self.bring_back(self)
@@ -386,9 +404,11 @@ class MainWindow(QMainWindow):
         self._planned_refreshes = refreshes
         self._on_progress(Progress(0, {}, gold, skystones))
         self._abort.reset()
+        background = self.background_check.isChecked()
         log.info(
-            "Starting %s: up to %d refresh(es), %s gold, %s skystones",
+            "Starting %s%s: up to %d refresh(es), %s gold, %s skystones",
             "dry run" if dry_run else "run",
+            " in the background" if background else "",
             refreshes,
             f"{gold:,}",
             f"{skystones:,}",
@@ -401,6 +421,7 @@ class MainWindow(QMainWindow):
             skystones=skystones,
             refreshes=refreshes,
             dry_run=dry_run,
+            background=background,
         )
         worker.progress.connect(self._on_progress)
         worker.stopped.connect(self._on_stopped)
@@ -497,6 +518,7 @@ class MainWindow(QMainWindow):
         self.confirm_check.setEnabled(loaded and not busy)
         self.count_radio.setEnabled(not busy)
         self.until_radio.setEnabled(not busy)
+        self.background_check.setEnabled(not busy)
         self.count_spin.setEnabled(not busy and self.count_radio.isChecked())
         ready = loaded and not busy and self.confirm_check.isChecked()
         self.start_button.setEnabled(ready)

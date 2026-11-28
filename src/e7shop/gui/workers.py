@@ -19,13 +19,14 @@ from ..runner import Balances, check_screen, preflight, run
 
 log = logging.getLogger(__name__)
 
-GameFactory = Callable[[Config, AbortSignal, bool], Game]
+# (config, abort signal, dry run, background) → a game connection.
+GameFactory = Callable[[Config, AbortSignal, bool, bool], Game]
 
 
-def windows_game_factory(config: Config, abort: AbortSignal, dry_run: bool) -> Game:
+def windows_game_factory(config: Config, abort: AbortSignal, dry_run: bool, background: bool) -> Game:
     from ..windows_game import WindowsGame
 
-    return WindowsGame(config, abort, dry_run=dry_run)
+    return WindowsGame(config, abort, dry_run=dry_run, background=background)
 
 
 @dataclass(frozen=True)
@@ -58,17 +59,18 @@ class BalancesWorker(QObject):
     size_mismatch = Signal(str)  # instead of `failed`, so the window can offer to run setup
     finished = Signal()
 
-    def __init__(self, config: Config, abort: AbortSignal, game_factory: GameFactory):
+    def __init__(self, config: Config, abort: AbortSignal, game_factory: GameFactory, *, background: bool = False):
         super().__init__()
         self._config = config
         self._abort = abort
         self._factory = game_factory
+        self._background = background
 
     @Slot()
     def work(self) -> None:
         game = None
         try:
-            game = self._factory(self._config, self._abort, False)
+            game = self._factory(self._config, self._abort, False, self._background)
             balances: Balances = preflight(game, self._config, sleep=self._abort.sleep)
             self.succeeded.emit(balances)
         except WindowSizeMismatch as stop:
@@ -103,6 +105,7 @@ class RunWorker(QObject):
         skystones: int,
         refreshes: int,
         dry_run: bool,
+        background: bool = False,
     ):
         super().__init__()
         self._config = config
@@ -112,12 +115,13 @@ class RunWorker(QObject):
         self._skystones = skystones
         self._refreshes = refreshes
         self._dry_run = dry_run
+        self._background = background
 
     @Slot()
     def work(self) -> None:
         game = None
         try:
-            game = self._factory(self._config, self._abort, self._dry_run)
+            game = self._factory(self._config, self._abort, self._dry_run, self._background)
             check_screen(game, self._config, sleep=self._abort.sleep)
         except StopRun as stop:
             log.error(stop.reason)

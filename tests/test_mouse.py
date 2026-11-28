@@ -123,3 +123,14 @@ def test_scroll_in_sends_wheel_notches():
     mouse.scroll_in(Rect(100, 100, 200, 200), -5, (30, 80))
     assert backend.wheel_deltas == [-120] * 5
     assert Rect(100, 100, 200, 200).contains(*backend.pos)
+
+
+def test_a_black_capture_is_blank_and_a_dark_one_is_not():
+    from PIL import Image
+
+    from e7shop.capture import is_blank
+
+    assert is_blank(Image.new("RGB", (8, 8)))
+    dark = Image.new("RGB", (8, 8))
+    dark.putpixel((3, 3), (0, 0, 1))
+    assert not is_blank(dark)

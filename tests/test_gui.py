@@ -55,12 +55,14 @@ class Recorder:
 def make_factory(rounds, **game_kwargs):
     games = []
 
-    def factory(config, abort, dry_run):
+    def factory(config, abort, dry_run, background):
+        factory.background.append(background)
         game = (DryRunFakeGame if dry_run else FakeGame)(config, [list(map(list, r)) for r in rounds], **game_kwargs)
         games.append(game)
         return game
 
     factory.games = games
+    factory.background = []
     return factory
 
 
@@ -274,6 +276,7 @@ def test_window_reports_invalid_config_when_reloaded(app, config_path, tmp_path)
 def test_read_balances_fills_values_unconfirmed(app, config_path, tmp_path):
     factory = make_factory([NOTHING], gold_reads=["1,234,567"], skystones_reads=["42"])
     window, _ = make_window(config_path, factory, tmp_path)
+    window.background_check.setChecked(False)
     window.confirm_check.setChecked(True)
     window.read_balances()
     wait_until_idle(app, window)
@@ -284,12 +287,45 @@ def test_read_balances_fills_values_unconfirmed(app, config_path, tmp_path):
 
 def test_read_balances_failure_also_refocuses_before_the_message(app, config_path, tmp_path):
     window, messages = make_window(config_path, make_factory([NOTHING], secret_shop=False), tmp_path)
+    window.background_check.setChecked(False)
     order = []
     window.bring_back = lambda _w: order.append("refocus")
     window.show_message = lambda icon, title, text: order.append(title)
     window.read_balances()
     wait_until_idle(app, window)
     assert order == ["refocus", "Couldn't read balances"]
+
+
+def test_background_is_on_by_default_and_remembered(app, config_path, tmp_path):
+    window, _ = make_window(config_path, make_factory([NOTHING]), tmp_path)
+    assert window.background_check.isChecked()
+    window.background_check.setChecked(False)
+    window.close()
+    again, _ = make_window(config_path, make_factory([NOTHING]), tmp_path)
+    assert not again.background_check.isChecked()
+
+
+def test_a_background_read_passes_the_mode_on_and_leaves_focus_alone(app, config_path, tmp_path):
+    factory = make_factory([NOTHING])
+    window, _ = make_window(config_path, factory, tmp_path)
+    window.read_balances()
+    wait_until_idle(app, window)
+    assert factory.background == [True]
+    assert window.refocused == 0
+
+
+def test_the_run_uses_the_ticked_mode(app, config_path, tmp_path):
+    factory = make_factory([NOTHING])
+    window, _ = make_window(config_path, factory, tmp_path)
+    window.gold_spin.setValue(1_000_000)
+    window.skystones_spin.setValue(3)
+    for background in (True, False):
+        window.background_check.setChecked(background)
+        window.confirm_check.setChecked(True)
+        window.start_run(dry_run=True)
+        assert not window.background_check.isEnabled()
+        wait_until_idle(app, window)
+    assert factory.background == [True, False]
 
 
 def test_full_run_updates_progress_and_carries_balances_over(app, config_path, tmp_path):
@@ -339,7 +375,7 @@ def test_stop_button_aborts_run(app, config_path, tmp_path):
             time.sleep(0.02)
             return super().read_text(region)
 
-    def factory(config, abort, dry_run):
+    def factory(config, abort, dry_run, background):
         return SlowGame(config, [NOTHING] * 20)
 
     window, messages = make_window(config_path, factory, tmp_path)
@@ -381,6 +417,7 @@ def test_balances_results_are_handled_on_the_gui_thread(app, config_path, tmp_pa
 
     for factory in (make_factory([NOTHING]), make_factory([NOTHING], secret_shop=False)):
         window, _ = make_window(config_path, factory, tmp_path)
+        window.background_check.setChecked(False)  # so a successful read refocuses too
         threads = []
         window.bring_back = lambda _w: threads.append(threading.current_thread())
         window.show_message = lambda *_args: threads.append(threading.current_thread())

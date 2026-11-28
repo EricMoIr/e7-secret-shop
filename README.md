@@ -92,6 +92,18 @@ Setup never clicks in the game. Its screenshots are saved to `debug/setup-<times
 
 After a run, the gold and skystones left are carried over into the boxes for the next run. They still need confirming.
 
+### Running in the background
+
+**Run in the background** is ticked by default. It drives the game through its window instead of through the screen and the real mouse, so you can keep using the computer during a run:
+
+- clicks, mouse moves and scrolls are posted to the game window as messages, so your mouse pointer doesn't move;
+- the game is read by asking its window to draw itself, so it can sit behind other windows;
+- the game is never brought to the front, and reading balances doesn't switch windows either.
+
+The game window **can't be minimized**: a minimized game draws nothing. The app restores a minimized game before starting, without bringing it to the front, and stops if it's minimized during a run. Moving your own mouse over the game during a run can still interfere, because the game sees those movements too.
+
+Not every game accepts input this way. If a run in the background stops because the game comes out black, or the game doesn't react (a **Dry run** scrolls the list, so it's a quick test), untick the box. The run then works the original way: the game is brought to the front, stays there, and the real mouse moves. The choice is remembered. Setup always works the original way.
+
 ### Command line
 
 Open the Secret Shop in Epic Seven, then:
@@ -101,7 +113,10 @@ Open the Secret Shop in Epic Seven, then:
 .venv\Scripts\python -m e7shop run --count 1 --dry-run   # read and move the mouse, never click
 .venv\Scripts\python -m e7shop run --count 10            # refresh up to 10 times
 .venv\Scripts\python -m e7shop run --until-empty         # refresh until out of skystones or gold
+.venv\Scripts\python -m e7shop run --count 10 --background   # the same, in the background
 ```
+
+On the command line, runs bring the game to the front unless you add `--background` (see [Running in the background](#running-in-the-background)). `inspect` takes `--background` too.
 
 Before starting, `run` shows the gold and skystones it read and asks you to confirm or correct them. Press **F12** (`abort_hotkey`) at any time to stop.
 
@@ -148,4 +163,5 @@ The run loop is tested against a simulated shop (`tests/fakes.py`), so the game 
 
 - The app doesn't wait for the server after clicking a buy or refresh confirmation (PLAN.md §8).
 - Regions are scaled to the game window's size. Scaling was tested from 0.6x to 1.4x of the default layout's 1243x699 on one installation; the buy and refresh dialogs weren't part of that test. Fullscreen and very large windows weren't tested.
+- Running in the background hasn't been tested against the game yet. It depends on the game accepting posted mouse messages and drawing itself for a capture while it's behind other windows.
 - Items are recognised by a keyword in their name, so another item whose name contains "covenant" or "mystic" would be bought too. Dry runs log every name they read.

@@ -18,10 +18,18 @@ def add_commands(commands: argparse._SubParsersAction, common: argparse.Argument
     mode.add_argument("--count", type=int, metavar="N", help="refresh N times (capped by skystones)")
     mode.add_argument("--until-empty", action="store_true", help="refresh until out of skystones or gold")
     run.add_argument("--dry-run", action="store_true", help="read and move the mouse, but never click")
+    run.add_argument("--background", action="store_true", help=BACKGROUND_HELP)
 
-    commands.add_parser(
+    inspect = commands.add_parser(
         "inspect", parents=[common], help="capture and OCR every configured region, to check the config"
     )
+    inspect.add_argument("--background", action="store_true", help="capture without bringing the game to the front")
+
+
+BACKGROUND_HELP = (
+    "drive the game through its window: the real mouse doesn't move and the game can stay behind other "
+    "windows (but not minimized)"
+)
 
 
 def confirm_value(label: str, value: int) -> int:
@@ -45,7 +53,7 @@ def cmd_run(args: argparse.Namespace, config: Config) -> int:
     unregister = abort.register_hotkey(config.abort_hotkey)
     game = None
     try:
-        game = WindowsGame(config, abort, dry_run=args.dry_run)
+        game = WindowsGame(config, abort, dry_run=args.dry_run, background=args.background)
         balances = preflight(game, config, sleep=abort.sleep)
 
         gold = confirm_value("Gold", balances.gold)
@@ -88,7 +96,7 @@ def cmd_inspect(args: argparse.Namespace, config: Config) -> int:
 
     out_dir = Path(config.debug_dir) / f"inspect-{datetime.now():%Y%m%d-%H%M%S}"
     try:
-        game = WindowsGame(config, AbortSignal())
+        game = WindowsGame(config, AbortSignal(), background=args.background)
         game.focus()
         size = game.client_size()
         print(f"Game window client area: {size[0]}x{size[1]} (config: {config.window_size.width}x{config.window_size.height})")

@@ -11,7 +11,10 @@ from .geometry import Rect
 class Game(Protocol):
     """All rectangles are relative to the game window's client area."""
 
-    def focus(self) -> None: ...
+    def focus(self) -> None:
+        """Get the game ready to be read and clicked: bring it to the front, or in a background run
+        only make sure it isn't minimized."""
+        ...
 
     def client_size(self) -> tuple[int, int]: ...
 
@@ -28,7 +31,8 @@ class Game(Protocol):
         ...
 
     def click(self, target: Rect) -> None:
-        """Human-like click at a random point in `target`. Raises StopRun if the game loses focus."""
+        """Human-like click at a random point in `target`. Raises StopRun if the game can't be reached:
+        it lost focus, or in a background run it closed or was minimized."""
         ...
 
     def scroll(self, area: Rect, notches: int, notch_delay_ms: tuple[int, int]) -> None: ...

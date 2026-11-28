@@ -80,6 +80,28 @@ class GameWindow:
                 return
         raise StopRun(StopKind.ERROR, "Couldn't bring the game window to the front")
 
+    def show_without_focus(self) -> None:
+        """For background runs: restore the window if it's minimized (a minimized game draws nothing),
+        without bringing it to the front or taking focus."""
+        import win32con
+        import win32gui
+
+        self.check_open()
+        if win32gui.IsIconic(self.hwnd):
+            log.info("Restoring the minimized game window")
+            win32gui.ShowWindow(self.hwnd, win32con.SW_SHOWNOACTIVATE)
+
+    def check_open(self) -> None:
+        import win32gui
+
+        if not win32gui.IsWindow(self.hwnd):
+            raise StopRun(StopKind.ERROR, "The game window closed")
+
+    def is_minimized(self) -> bool:
+        import win32gui
+
+        return bool(win32gui.IsIconic(self.hwnd))
+
     def is_foreground(self) -> bool:
         import win32gui
 

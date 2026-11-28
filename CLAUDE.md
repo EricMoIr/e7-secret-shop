@@ -16,3 +16,8 @@ Test the app only with a Windows build, running in Windows:
 2. Run `%USERPROFILE%\e7shop-build\dist\E7SecretShop.exe` in Windows. It asks for administrator rights (UAC) every time it starts, so the user has to approve it.
 
 Don't test the app with the Python command line, in Windows or in WSL: no `python -m e7shop`, `run`, `inspect` or the GUI started from source. A change is only tested once it has worked in the built exe.
+
+## Branches and pull requests
+
+- Never commit to `main` directly. Do each change on a feature branch off `main`, named `feature/<feature>` for new behaviour or `bugfix/<feature>` for fixes, in kebab case (for example `feature/background-mode`).
+- Push the branch and open a pull request into `main`.

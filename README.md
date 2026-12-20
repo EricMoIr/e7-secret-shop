@@ -44,6 +44,8 @@ Either way, the script:
 
 Building needs [7-Zip](https://www.7-zip.org/) installed on Windows.
 
+The app icon, `src/e7shop/gui/e7shop.ico`, is committed, so building doesn't make it. To change it, edit the drawing in `scripts/make_icon.py` and run `python3 scripts/make_icon.py` from WSL: it rewrites the SVGs in `packaging/icon/` and the `.ico`, and needs `sudo apt install librsvg2-bin icoutils`.
+
 The bundled Tesseract is Apache-2.0 (its licence is in `vendor/tesseract/licenses/`). Its DLLs come from the UB Mannheim build and carry their own licences, including LGPL (libiconv) and GPL (libjbig, used by libtiff). Check those before distributing the exe publicly.
 
 ## Setup from source (Windows)

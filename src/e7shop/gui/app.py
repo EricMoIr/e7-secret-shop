@@ -3,9 +3,11 @@
 import logging
 import sys
 import traceback
+from pathlib import Path
 from types import TracebackType
 
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .main_window import MainWindow
@@ -14,6 +16,13 @@ log = logging.getLogger("e7shop")
 
 # How much larger than the system font the app's text is.
 FONT_INCREASE_PX = 2
+
+# The app icon, made by scripts/make_icon.py. build.spec also makes it the exe's icon.
+ICON_PATH = Path(__file__).with_name("e7shop.ico")
+
+
+def app_icon() -> QIcon:
+    return QIcon(str(ICON_PATH))
 
 
 def enlarge_font(app: QApplication, px: int = FONT_INCREASE_PX) -> None:
@@ -45,6 +54,7 @@ def _install_excepthook() -> None:
 def run_gui(config_path: str | None = None) -> int:
     app = QApplication(sys.argv[:1])
     app.setApplicationName("E7 Secret Shop")
+    app.setWindowIcon(app_icon())
     _install_excepthook()
     enlarge_font(app)
     window = MainWindow(config_path)

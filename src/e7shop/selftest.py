@@ -52,6 +52,7 @@ def _check() -> list[str]:
 
     app = QApplication.instance() or QApplication([])
     lines.append(f"Qt platform: {app.platformName()}")
+    lines.append(_check_icon())
     with tempfile.TemporaryDirectory() as tmp:
         settings = QSettings(str(Path(tmp) / "settings.ini"), QSettings.Format.IniFormat)
         window = MainWindow(str(Path(tmp) / "config.json"), register_hotkey=lambda _key: (lambda: None), settings=settings)
@@ -70,6 +71,18 @@ def _check() -> list[str]:
 
     lines.append(f"release build: {'yes (no debug captures)' if RELEASE else 'no (debug captures on)'}")
     return lines
+
+
+def _check_icon() -> str:
+    from .gui.app import ICON_PATH, app_icon
+
+    if not ICON_PATH.is_file():
+        raise RuntimeError(f"the app icon is missing: {ICON_PATH}")
+    # Empty when Qt can't read the .ico, for example without its imageformats/qico plugin.
+    sizes = sorted(size.width() for size in app_icon().availableSizes())
+    if not sizes:
+        raise RuntimeError(f"Qt can't read the app icon: {ICON_PATH}")
+    return f"app icon: {', '.join(map(str, sizes))} px"
 
 
 def _render(text: str):

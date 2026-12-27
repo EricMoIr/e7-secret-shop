@@ -13,6 +13,8 @@ Test the app only with a Windows build, running in Windows:
    ```
 
    It copies the working tree to `%USERPROFILE%\e7shop-build`, builds there with `scripts/build.ps1`, and fails the build if the bundle's `--self-test` fails. Add `--release` for a release build.
+
+   If the app is open from `dist`, the build doesn't fail: at the end it prints `WAITING` and waits up to 30 minutes for the app to close, then puts the new exe in place. Tell the user to close the app when you see `WAITING`, and don't start another build. Never close the app yourself: a run may be in progress.
 2. Run `%USERPROFILE%\e7shop-build\dist\E7SecretShop.exe` in Windows. It asks for administrator rights (UAC) every time it starts, so the user has to approve it.
 
 Don't test the app with the Python command line, in Windows or in WSL: no `python -m e7shop`, `run`, `inspect` or the GUI started from source. A change is only tested once it has worked in the built exe.

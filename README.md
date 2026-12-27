@@ -40,7 +40,8 @@ Either way, the script:
 1. creates `.venv-build` with PyInstaller;
 2. prepares `vendor/tesseract/` with `scripts/fetch_tesseract.py`: it downloads the pinned [UB Mannheim](https://github.com/UB-Mannheim/tesseract) installer (checksum-verified), unpacks it with 7-Zip without running it, and keeps only `tesseract.exe`, the DLLs it loads, English language data and the licences. From WSL the DLLs are also stripped of debug info, which cuts them from 121 MB to 23 MB; Windows usually has no `strip`, so a build there is bigger;
 3. builds a console variant of the same bundle without the admin manifest and runs its `--self-test`: it imports everything, builds the windows, grabs the screen, and reads a rendered price and text with the bundled Tesseract;
-4. only if that passes, builds `dist\E7SecretShop.exe` from `build.spec`.
+4. only if that passes, builds `E7SecretShop.exe` from `build.spec`;
+5. moves it into `dist\`. A copy of the app running from `dist\` locks the exe, so both exes are built in `build\staging` first. If the app is open, the script says so and waits for you to close it (up to 30 minutes, or `-WaitMinutes`), then finishes: there's no need to build again.
 
 Building needs [7-Zip](https://www.7-zip.org/) installed on Windows.
 
